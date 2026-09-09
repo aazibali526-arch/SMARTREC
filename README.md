@@ -1,210 +1,118 @@
-# SmartRec — Intelligent Product Recommendation System
-A machine learning web application that delivers real-time product recommendations using **content-based filtering**, **TF-IDF vectorization**, and **cosine similarity**. Built with FastAPI + Streamlit.
+# SmartRec
 
----
+A content-based product recommendation system. Given a product, SmartRec finds
+and ranks similar products using **TF-IDF vectorization** and **cosine similarity**
+over product name, category, and description — no user ratings or interaction
+history required.
 
 ## Tech Stack
-ML Engine: scikit-learn, pandas, numpy
-Backend API: FastAPI, Uvicorn, Pydantic
-Frontend UI: Streamlit
-Model Storage: joblib / pickle
-Testing: pytest, httpx
-Deployment: Render / Railway
 
----
+- **ML:** scikit-learn (TF-IDF + cosine similarity), Pandas, joblib
+- **Backend:** FastAPI
+- **Frontend:** Streamlit
+- **Data:** Static CSV, no database
 
 ## Project Structure
+
 ```
-smartrec/
-├── data/
-│   ├── raw_products.csv
-│   └── clean_products.csv
-├── notebooks/
-│   ├── 01_eda.ipynb
-│   ├── 02_model_dev.ipynb
-│   └── 03_evaluation.ipynb
+SMARTREC/
 ├── ml/
-│   ├── preprocess.py
-│   ├── recommender.py
-│   └── train.py
-├── models/               # auto-generated, git-ignored
-│   ├── tfidf_vectorizer.pkl
-│   └── cosine_sim_matrix.pkl
+│   ├── preprocess.py     # Cleans raw CSV → data/clean_products.csv
+│   ├── recommender.py    # Recommender class (TF-IDF + cosine similarity)
+│   └── train.py          # Fits TF-IDF, builds similarity matrix, saves models/
 ├── api/
-│   ├── main.py
-│   ├── schemas.py
-│   ├── dependencies.py
+│   ├── main.py           # FastAPI app entrypoint
+│   ├── schemas.py        # Pydantic request/response models
+│   ├── dependencies.py   # Shared recommender instance
 │   └── routes/
-│       ├── search.py
-│       └── recommend.py
+│       ├── search.py     # GET /search
+│       └── recommend.py  # POST /recommend
 ├── frontend/
-│   ├── app.py
-│   ├── api_client.py
-│   ├── components.py
-│   └── style.css
-├── tests/
-│   ├── conftest.py
-│   ├── test_recommender.py
-│   └── test_api.py
-├── requirements.txt
-├── .env.example
-├── .gitignore
-├── Procfile
-└── README.md
+│   ├── app.py             # Streamlit entrypoint
+│   ├── api_client.py      # Calls to the FastAPI backend
+│   └── components.py      # UI components (recommendation cards)
+├── data/                  # raw_products.csv, clean_products.csv (not committed)
+├── models/                # Trained artifacts (not committed)
+└── requirements.txt
 ```
 
----
+## Setup
 
-## Dataset
-This project uses the **Amazon Products Sales Dataset 2023** from Kaggle.
-**Download link:** https://www.kaggle.com/datasets/lokeshparab/amazon-products-dataset
-After downloading, place the CSV file at:
-
-data/raw_products.csv
-```
-Key columns used: `name`, `main_category`, `sub_category`, `ratings`, `no_of_ratings`, `discount_price`, `actual_price`
-
----
-
-## Setup & Installation
-
-### 1. Clone the repository
+### 1. Install dependencies
 
 ```bash
-git clone https://github.com/your-username/smartrec.git
-cd smartrec
-```
-
-### 2. Create and activate virtual environment
-
-```bash
-# Create venv inside the project root
-python -m venv venv
-
-# Activate — Windows
-venv\Scripts\activate
-
-# Activate — Mac/Linux
-source venv/bin/activate
-```
-
-### 3. Install dependencies
-
-```bash
+python -m venv .venv
+.venv\Scripts\activate      # Windows
 pip install -r requirements.txt
 ```
 
-### 4. Set up environment variables
+### 2. Get the dataset
+
+Download the [Amazon Products Sales Dataset 2023](https://www.kaggle.com/datasets) (or any
+similar product CSV) and place it at:
+
+```
+data/raw_products.csv
+```
+
+Required columns: `name, main_category, sub_category, image, link, ratings, no_of_ratings, discount_price, actual_price`
+
+### 3. Preprocess and train
 
 ```bash
-cp .env.example .env
+python -m ml.preprocess
+python -m ml.train
 ```
 
-Edit `.env` and set:
-```
-API_BASE_URL=http://localhost:8000
-```
+This generates `data/clean_products.csv` and three model artifacts in `models/`:
+`tfidf_vectorizer.pkl`, `cosine_sim_matrix.pkl`, `products_df.pkl`.
 
-### 5. Download the dataset
+### 4. Run the backend
 
-Download from Kaggle (link above) and place it at `data/raw_products.csv`.
-
-### 6. Train the model
-
-```bash
-python ml/train.py
-```
-
-This will generate `models/tfidf_vectorizer.pkl` and `models/cosine_sim_matrix.pkl`.
-
----
-
-## Running the App
-
-Open **two terminals**, both with the venv activated:
-
-**Terminal 1 — FastAPI backend:**
 ```bash
 uvicorn api.main:app --reload --port 8000
 ```
 
-**Terminal 2 — Streamlit frontend:**
+API docs available at `http://localhost:8000/docs`.
+
+### 5. Run the frontend
+
+In a separate terminal:
+
 ```bash
-streamlit run frontend/app.py
+cd frontend
+streamlit run app.py
 ```
 
-Then open your browser at: **http://localhost:8501**
-
-API docs (Swagger UI) available at: **http://localhost:8000/docs**
-
----
+Opens at `http://localhost:8501`.
 
 ## API Endpoints
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/` | Health check |
-| GET | `/search?q={query}` | Search products by keyword |
-| POST | `/recommend` | Get top-N similar products |
+| Method | Endpoint      | Description                              |
+|--------|---------------|-------------------------------------------|
+| GET    | `/search`     | Search product names (`q`, `limit`)       |
+| POST   | `/recommend`  | Get top-N similar products for a product  |
+| GET    | `/`           | Health check + loaded product count       |
 
-### Example request
-
-```bash
-curl -X POST http://localhost:8000/recommend \
-  -H "Content-Type: application/json" \
-  -d '{"product_name": "Apple iPhone 13", "top_n": 5}'
-```
-
-### Example response
-
+**POST /recommend** body:
 ```json
 {
-  "product": "Apple iPhone 13",
-  "recommendations": [
-    {"name": "Samsung Galaxy S21", "category": "Smartphones", "score": 0.87},
-    {"name": "OnePlus 9 Pro", "category": "Smartphones", "score": 0.83}
-  ]
+  "product_name": "exact or partial product name",
+  "top_n": 5,
+  "same_category_only": false
 }
 ```
 
----
-
-## Running Tests
-
-```bash
-pytest tests/ -v
-```
-
----
-
 ## How It Works
 
-1. **Preprocessing** — Product `name`, `category`, and `description` are cleaned, lowercased, and combined into a single `combined_features` text field per product.
-2. **TF-IDF Vectorization** — scikit-learn's `TfidfVectorizer` converts the text into numerical vectors, weighting terms by how unique they are across the dataset.
-3. **Cosine Similarity** — A similarity matrix is computed between all product vectors. A score of 1.0 = identical, 0.0 = completely unrelated.
-4. **Recommendation** — Given a product, the system looks up its row in the matrix, sorts by score descending, and returns the top-N results.
-5. **API Layer** — FastAPI exposes the recommender as REST endpoints, loading the model once on startup.
-6. **UI Layer** — Streamlit calls the API and renders results as interactive product cards.
+1. Product `name + main_category + sub_category` are combined into a single text field
+2. `TfidfVectorizer` converts this into a TF-IDF matrix
+3. `cosine_similarity` is computed once (at train time) across all products
+4. At request time, the recommender looks up the product's row in the similarity
+   matrix, sorts by score, and returns the top-N matches
+5. Product lookup falls back to substring matching if an exact name match isn't found
 
----
+## Notes
 
-## Team
-
-| Name | Role |
-|---|---|
-| Aazib Ali (22526) | ML Engine + Training Pipeline |
-| Partner Name | FastAPI Backend + Streamlit Frontend |
-
-**Submitted to:** Mr. Hamza
-**Department:** Computer Science
-**Date:** 2026
-
----
-
-## Future Enhancements
-
-- Collaborative filtering using user interaction data
-- Price-range filtering in recommendations
-- Category-specific ranking
-- User browsing history personalization
-- Docker containerization for one-command deployment
+- No authentication, user accounts, or database — intentionally minimal scope
+- `data/` and `models/` are gitignored; regenerate them locally via steps 2–3

@@ -1,1 +1,5 @@
-# load model once on startup
+from ml.recommender import recommender
+
+
+def get_recommender():
+    return recommender

@@ -57,7 +57,7 @@ class Recommender:
             if not os.path.exists(path):
                 raise FileNotFoundError(
                     f"Model artifact not found: {path}\n"
-                    f"Please run:  python ml/train.py"
+                    f"Please run:  python -m ml.train"
                 )
 
         log.info("Loading model artifacts ...")
@@ -76,15 +76,28 @@ class Recommender:
     def _find_product_index(self, product_name: str) -> int:
         """
         Finds the dataframe index of a product by name (case-insensitive).
+        Falls back to a substring match if no exact match is found
+        (handles minor copy-paste whitespace/character mismatches).
         Returns -1 if not found.
         """
         name_lower = product_name.lower().strip()
+
         matches = self.products_df[
             self.products_df["name"].str.lower() == name_lower
         ]
-        if matches.empty:
-            return -1
-        return matches.index[0]
+        if not matches.empty:
+            return matches.index[0]
+
+        # Fallback: substring match
+        matches = self.products_df[
+            self.products_df["name"].str.lower().str.contains(
+                name_lower, regex=False, na=False
+            )
+        ]
+        if not matches.empty:
+            return matches.index[0]
+
+        return -1
 
     def _row_to_dict(self, row: pd.Series, score: float) -> Dict[str, Any]:
         """Converts a dataframe row into a clean dictionary for the API."""

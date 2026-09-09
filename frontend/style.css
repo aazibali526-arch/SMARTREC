@@ -1,1 +1,31 @@
-/* custom Streamlit theme */
+.stApp {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+div[data-testid="stMetricValue"] {
+    font-size: 1.1rem;
+}
+
+.smartrec-badge {
+    display: inline-block;
+    background-color: #ff4b4b;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-left: 6px;
+}
+
+.smartrec-price-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.smartrec-strike {
+    text-decoration: line-through;
+    color: #888;
+    font-size: 0.9rem;
+}
